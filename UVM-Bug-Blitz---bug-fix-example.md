@@ -66,7 +66,7 @@ We can now declare an object of this class and create it in the _build()_ method
       // ...
     endmodule
 
-The first test we want to write will check the case when the actual value matches the expected value. Here, the function is supposed to return a _1_. We'll name our tests using the <method>__<scenario>__<expected> convention to make it easier to figure out what they're supposed to be doing. Our first test will look like this:
+The first test we want to write will check the case when the actual value matches the expected value. Here, the function is supposed to return a _1_. We'll name our tests using the **_method__scenario__expected_** convention to make it easier to figure out what they're supposed to be doing. Our first test will look like this:
 
     `SVTEST(do_check__exp_matches_actual__passes)
       `FAIL_UNLESS(my_reg.do_check('hdead_beef, 'hdead_beef, null) == 1);
