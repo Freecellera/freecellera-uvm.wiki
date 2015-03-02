@@ -1,0 +1,139 @@
+In this example we'll look at how to fix a UVM issue.
+
+# Step 1 - Choosing an issue
+
+Issues for UVM can be found at [http://www.eda.org/svdb/view_all_bug_page.php](http://www.eda.org/svdb/view_all_bug_page.php) clumped up with issues for other standardization activities (_SystemVerilog_, _VHDL_, etc.). To make sense of it all, we can filter out only UVM issues by expanding the _Search_ widget. To do this, click on the '+':
+
+< add image >
+
+We will filter by 'Category'. UVM issues are spread across the following categories: 'BCL', 'Phasing', 'Registers'. Explore the open issues and find one that you are comfortable tackling.
+
+In this tutorial we'll look at [Mantis issue 0004806](http://www.eda.org/svdb/view.php?id=4806). This entry concerns _uvm_reg_, more specifically its _do_check(...)_ method. The code for this method (in commit ID 69c55a3326379576b4946f79e133d64d69142daa) is:
+
+
+`function bit uvm_reg::do_check(input uvm_reg_data_t expected,`
+                               `input uvm_reg_data_t actual,`
+                               `uvm_reg_map          map);`
+
+   `uvm_reg_data_t  dc = 0;`
+
+   `foreach(m_fields[i]) begin`
+      `string acc = m_fields[i].get_access(map);`
+      `acc = acc.substr(0, 1);`
+      `if (m_fields[i].get_compare() == UVM_NO_CHECK ||`
+          `acc == "WO") begin`
+         `dc |= ((1 << m_fields[i].get_n_bits())-1)`
+            `<< m_fields[i].get_lsb_pos();`
+      `end`
+   `end`
+
+   `if ((actual|dc) === (expected|dc)) return 1;`
+   
+   ``uvm_error("RegModel", $sformatf("Register \"%s\" value read from DUT (0x%h) does not match mirrored value (0x%h)",`
+                                    `get_full_name(), actual, (expected ^ ('x & dc))));`
+                                     
+   `// ...`
+
+   `return 0;`
+`endfunction`
+
+< fix code snippet >
+
+We can already see that the problem stated in the issue is cause by a wrong compare mask. We could rush in to fix it, but we would run the risk breaking the existing functionality. To ensure that this doesn't happen, let's write a few unit tests for the existing behavior. Writing tests like this is great when working with other people's code, since it allows us to analyze it in bite-sized chunks.
+
+# Step 2 - Setting up the unit testing environment
+
+< have to align on what version of SVUnit we'll used. I used 2.9 (Makefile based), but we might want to use the latest and greates >
+
+# Step 3 - Testing existing behavior
+
+Since _uvm_reg_ is an abstract class, we can't instantiate it directly. We'll need a mock for this:
+
+    class uvm_reg_mock extends uvm_reg;
+      function new(string name);
+        super.new(name, 32, UVM_NO_COVERAGE);
+      endfunction
+    endclass
+
+We can now declare an object of this class and create it in the _build()_ method:
+
+    module uvm_reg_unit_test;
+      uvm_reg_mock my_reg;
+      
+      function void build();
+        // ...
+        my_reg = new("my_reg");
+      endfunction
+
+      // ...
+    endmodule
+
+The first test we want to write will check the case when the actual value matches the expected value. Here, the function is supposed to return a _1_. We'll name our tests using the <method>__<scenario>__<expected> convention to make it easier to figure out what they're supposed to be doing. Our first test will look like this:
+
+    `SVTEST(do_check__exp_matches_actual__passes)
+      `FAIL_UNLESS(my_reg.do_check('hdead_beef, 'hdead_beef, null) == 1);
+    `SVTEST_END
+
+Since this behavior is already implemented, the test will pass. Now let's kick it up a notch and test the case where the value we read for a field doesn't match the value we expect. To do this we'll need to add a _uvm_reg_field_ to our mock:
+
+    class uvm_reg_mock extends uvm_reg;
+      uvm_reg_field field;
+      
+      virtual function void build();
+        field = new("field");
+        field.configure(this, 4, 0, "RW", 0, 4'h0, 1, 0, 0);
+      endfunction
+    endclass
+
+This field occupies the last 4 bits of the register. In our second test we want to introduce a mismatch in these bits and expect a return value of _0_:
+
+    `SVTEST(do_check__field_mismatch__fails)
+      `FAIL_UNLESS(my_reg.do_check('hf, 'h0, null) == 0);
+    `SVTEST_END
+
+Another passing test! Now let's check that a mismatch in these last bits doesn't get flagged if the field is not supposed to be checked:
+
+    `SVTEST(do_check__unchecked_field_mismatch__passes)
+      my_reg.field.set_compare(uvm_pkg::UVM_NO_CHECK);
+      `FAIL_UNLESS(my_reg.do_check('hf, 'h0, null) == 1);
+    `SVTEST_END
+
+The situation should be similar if the field is write-only:
+
+    `SVTEST(do_check__write_only_field_mismatch__passes)
+      void'(my_reg.field.set_access("WO"));
+      `FAIL_UNLESS(my_reg.do_check('hf, 'h0, null) == 1);
+    `SVTEST_END
+
+So far so good. Up to now we've tested pretty much all of the execution paths of the function (the ones that work that is).
+
+# Step 3 - Isolating the bug
+
+Now let's write a test that exposes the bug. We'll do this by introducing a mismatch in bits 7 to 4, where there isn't any field modeled. The Mantis issue tells us that in this case we shouldn't see any error:
+
+    `SVTEST(do_check__unmodeled_field_mismatch__passes)
+      `FAIL_UNLESS(my_reg.do_check('hf0, 'h0, null) == 1);
+    `SVTEST_END
+
+If we run this now, it will fail because it exposes the bug. The compare mask isn't properly set for unmodeled fields.
+
+# Step 4 - Fixing the bug
+
+Now that we got the bug out, it's time to stomp it! The fix isn't complicated at all in this case:
+
+     uvm_reg_data_t dc = '1;
+     
+     foreach(m_fields[i]) begin
+        string acc = m_fields[i].get_access(map);
+        acc = acc.substr(0, 1);
+        if (m_fields[i].get_compare() == UVM_CHECK && acc != "WO") begin
+           dc ^= ((1 << m_fields[i].get_n_bits())-1)
+              << m_fields[i].get_lsb_pos();
+        end
+     end
+
+Now the last test passes. Because the other tests also pass, we're sure that we didn't break something else while doing this fix.
+
+# Step 5 - Committing the changes
+
+< have to align on a policy for commits- branch per case? pull mode? >
