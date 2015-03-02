@@ -11,33 +11,31 @@ We will filter by 'Category'. UVM issues are spread across the following categor
 In this tutorial we'll look at [Mantis issue 0004806](http://www.eda.org/svdb/view.php?id=4806). This entry concerns _uvm_reg_, more specifically its _do_check(...)_ method. The code for this method (in commit ID 69c55a3326379576b4946f79e133d64d69142daa) is:
 
 
-`function bit uvm_reg::do_check(input uvm_reg_data_t expected,`
-                               `input uvm_reg_data_t actual,`
-                               `uvm_reg_map          map);`
+    function bit uvm_reg::do_check(input uvm_reg_data_t expected,
+                               input uvm_reg_data_t actual,
+                               uvm_reg_map          map);
+       
+       uvm_reg_data_t  dc = 0;
+       
+       foreach(m_fields[i]) begin
+          string acc = m_fields[i].get_access(map);
+          acc = acc.substr(0, 1);
+          if (m_fields[i].get_compare() == UVM_NO_CHECK ||
+             acc == "WO") begin
+             dc |= ((1 << m_fields[i].get_n_bits())-1)
+                << m_fields[i].get_lsb_pos();
+          end
+       end
 
-   `uvm_reg_data_t  dc = 0;`
-
-   `foreach(m_fields[i]) begin`
-      `string acc = m_fields[i].get_access(map);`
-      `acc = acc.substr(0, 1);`
-      `if (m_fields[i].get_compare() == UVM_NO_CHECK ||`
-          `acc == "WO") begin`
-         `dc |= ((1 << m_fields[i].get_n_bits())-1)`
-            `<< m_fields[i].get_lsb_pos();`
-      `end`
-   `end`
-
-   `if ((actual|dc) === (expected|dc)) return 1;`
-   
-   ``uvm_error("RegModel", $sformatf("Register \"%s\" value read from DUT (0x%h) does not match mirrored value (0x%h)",`
-                                    `get_full_name(), actual, (expected ^ ('x & dc))));`
+       if ((actual|dc) === (expected|dc)) return 1;
+       
+       uvm_error("RegModel", $sformatf("Register \"%s\" value read from DUT (0x%h) does not match mirrored value (0x%h)",
+                                    get_full_name(), actual, (expected ^ ('x & dc))));
                                      
-   `// ...`
-
-   `return 0;`
-`endfunction`
-
-< fix code snippet >
+       // ...
+       
+       return 0;
+    endfunction
 
 We can already see that the problem stated in the issue is cause by a wrong compare mask. We could rush in to fix it, but we would run the risk breaking the existing functionality. To ensure that this doesn't happen, let's write a few unit tests for the existing behavior. Writing tests like this is great when working with other people's code, since it allows us to analyze it in bite-sized chunks.
 
