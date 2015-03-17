@@ -1,5 +1,19 @@
 In this example we'll look at how to fix a UVM issue.
 
+# Step 0 - Setting up a Git repository
+
+Before starting to code, we'll need to set up a Git repository with the UVM base class library. This guide assumes that you've already installed Git (if not, there are a lot of online resources on how to do this) and that you have a GitHub account.
+
+The model we will use for implementing changes is called "fork and pull". A developer forks (creates an own copy) of the Freecellera UVM repository, makes fixes to it and notifies the bosses that there are new changes via a pull request. The bosses then decide whether to merge these changes into the Freecellera code.
+
+The first thing we need to do is create a fork. This is done by visiting the [UVM repository](https://github.com/Freecellera/freecellera-uvm) (while logged in) and clicking on the "Fork" button. A new repository will be created under our account, for which we have read and write privileges. 
+The next step is cloning the repository on our local machine. This is done using the "checkout URL" displayed on the right bar:
+
+    > git clone https://github.com/<username>/freecellera-uvm
+
+This will create a 'freecellera-uvm' repository in the current working directory.
+
+
 # Step 1 - Choosing an issue
 
 Issues for UVM can be found at [http://www.eda.org/svdb/view_all_bug_page.php](http://www.eda.org/svdb/view_all_bug_page.php) clumped up with issues for other standardization activities (_SystemVerilog_, _VHDL_, etc.). To make sense of it all, we can filter out only UVM issues by expanding the _Search_ widget. To do this, click on the '+':
