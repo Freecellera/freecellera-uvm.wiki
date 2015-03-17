@@ -53,11 +53,70 @@ In this tutorial we'll look at [Mantis issue 0004806](http://www.eda.org/svdb/vi
 
 We can already see that the problem stated in the issue is cause by a wrong compare mask. We could rush in to fix it, but we would run the risk breaking the existing functionality. To ensure that this doesn't happen, let's write a few unit tests for the existing behavior. Writing tests like this is great when working with other people's code, since it allows us to analyze it in bite-sized chunks.
 
-# Step 2 - Setting up the unit testing environment
+# Step 2 - Creating a topic branch
 
-< have to align on what version of SVUnit we'll used. I used 2.9 (Makefile based), but we might want to use the latest and greates >
+In order to isolate fixes from each other, we'll do all development for an issue in an own Git branch. This allows the bosses to pull one fix at a time. To make it easy to spot what Mantis issue a branch relates to, branches should be named `bug_blitz__mantis_<issue_num>`, where `<issue_num>` is the issue number. The command to create a branch and switch to it is:
 
-# Step 3 - Testing existing behavior
+    > git checkout -b <branch_name>
+
+In our case, the command would be:
+
+    > git checkout -b bug_blitz__mantis_0004806
+
+# Step 3 - Setting up the unit testing environment
+
+We'll use SVUnit v3.6 as our unit testing library. If you haven't already, you can download it from [http://www.agilesoc.com/open-source-projects/svunit/](http://www.agilesoc.com/open-source-projects/svunit/). 
+
+We'll create a `unit` directory to hold all unit tests, parallel to the existing `tests` directory:
+
+    > mkdir unit; cd unit
+
+We could use an SVUnit utility script to create an empty unit tests file, but I'd rather create one from scratch, as the created file is a bit verbose. We'll call the file `uvm_reg_unit_test.sv` and it will contain:
+
+    import svunit_pkg::*;
+    `include "svunit_defines.svh"
+    
+    
+    module uvm_reg_unit_test;
+      string name = "uvm_reg_ut";
+      svunit_testcase svunit_ut;
+    
+      
+      function void build();
+        svunit_ut = new(name);
+      endfunction
+    
+    
+      task setup();
+        svunit_ut.setup();
+      endtask
+    
+    
+      task teardown();
+        svunit_ut.teardown();
+      endtask
+    
+    
+      `SVUNIT_TESTS_BEGIN
+        
+      `SVUNIT_TESTS_END    
+    endmodule
+
+We'll need to let SVUnit know where to compile UVM from. We do this by passing a filelist with the required simulator arguments:
+
+    // file 'uvm.f'
+    
+    +define+UVM_NO_DPI
+    +incdir+../distrib/src
+    ../distrib/src/uvm_pkg.sv
+
+Running is done by calling the `runSVUnit` script:
+
+    > runSVUnit -s <simulator> -f uvm.f
+
+The script will automatically parse all files called `<something>_unit_test.sv`.
+
+# Step 4 - Testing existing behavior
 
 Since _uvm_reg_ is an abstract class, we can't instantiate it directly. We'll need a mock for this:
 
@@ -119,7 +178,7 @@ The situation should be similar if the field is write-only:
 
 So far so good. Up to now we've tested pretty much all of the execution paths of the function (the ones that work that is).
 
-# Step 3 - Isolating the bug
+# Step 5 - Isolating the bug
 
 Now let's write a test that exposes the bug. We'll do this by introducing a mismatch in bits 7 to 4, where there isn't any field modeled. The Mantis issue tells us that in this case we shouldn't see any error:
 
@@ -129,7 +188,7 @@ Now let's write a test that exposes the bug. We'll do this by introducing a mism
 
 If we run this now, it will fail because it exposes the bug. The compare mask isn't properly set for unmodeled fields.
 
-# Step 4 - Fixing the bug
+# Step 6 - Fixing the bug
 
 Now that we got the bug out, it's time to stomp it! The fix isn't complicated at all in this case:
 
@@ -146,6 +205,6 @@ Now that we got the bug out, it's time to stomp it! The fix isn't complicated at
 
 Now the last test passes. Because the other tests also pass, we're sure that we didn't break something else while doing this fix.
 
-# Step 5 - Committing the changes
+# Step 7 - Committing the changes
 
 < have to align on a policy for commits- branch per case? pull mode? >
