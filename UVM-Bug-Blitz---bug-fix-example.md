@@ -207,4 +207,22 @@ Now the last test passes. Because the other tests also pass, we're sure that we 
 
 # Step 7 - Committing the changes
 
-< have to align on a policy for commits- branch per case? pull mode? >
+Now that we're sure we did quality work, it's time to commit our changes. First, we'll need to clean any temporary files created by SVUnit as we don't want to add them to source control:
+
+    > cleanSVUnit
+
+We have to tell Git to track the `unit` directory and its contents (assuming it's the working dir):
+
+    > git add .
+
+We can commit our changes using:
+
+    > git commit -a -m <commit message>
+
+Committing our changes only updated the local repository. If we want to update our copy on the GitHub server, we'll need to push the topic branch:
+
+    > git push origin bug_blitz__mantis_0004806
+
+Finally, we need to notify the bug blitz bosses that we have new changes to be added to the Freecellera repository. We do this by going to our repository's [GitHub page](https://github.com/tudortimi/freecellera-uvm) (I've linked to mine here) and clicking on the 'Pull Requests' button on the right sidebar, followed by the 'New pull request' button. In the 'head fork' section, choose the topic branch from the 'compare' drop-down menu and press 'Create pull request'.
+
+The bosses will be notified and will decide whether to merge your changes or now.
