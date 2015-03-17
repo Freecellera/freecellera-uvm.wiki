@@ -225,4 +225,4 @@ Committing our changes only updated the local repository. If we want to update o
 
 Finally, we need to notify the bug blitz bosses that we have new changes to be added to the Freecellera repository. We do this by going to our repository's [GitHub page](https://github.com/tudortimi/freecellera-uvm) (I've linked to mine here) and clicking on the 'Pull Requests' button on the right sidebar, followed by the 'New pull request' button. In the 'head fork' section, choose the topic branch from the 'compare' drop-down menu and press 'Create pull request'.
 
-The bosses will be notified and will decide whether to merge your changes or now.
+The bosses will be notified and will decide whether to merge your changes or not.
